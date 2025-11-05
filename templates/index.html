@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <title>Nhận Diện Cảm Xúc</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root {
+            color-scheme: light;
+            --brand: #2669ff;
+            --brand-dark: #1a4bc1;
+            --surface: #ffffff;
+            --surface-subtle: #f4f6fb;
+            --text: #1d2330;
+            --muted: #6f7a90;
+            --danger: #d32f2f;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, #eef2ff 0%, #f9fbff 100%);
+            min-height: 100vh;
+        }
+        header {
+            padding: 32px 16px 16px;
+            text-align: center;
+        }
+        header h1 {
+            margin: 0;
+            font-size: clamp(28px, 4vw, 40px);
+        }
+        header p {
+            margin: 8px auto 0;
+            max-width: 540px;
+            color: var(--muted);
+        }
+        main {
+            padding: 0 16px 48px;
+        }
+        .grid {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+        .card {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 25px 45px rgba(22, 39, 75, 0.12);
+            backdrop-filter: blur(12px);
+        }
+        .card h2 {
+            margin: 0 0 12px;
+            font-size: 22px;
+        }
+        .card p {
+            margin: 0 0 16px;
+            color: var(--muted);
+        }
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        input[type="file"] {
+            padding: 12px;
+            border: 1px dashed rgba(38, 105, 255, 0.4);
+            border-radius: 12px;
+            background: var(--surface-subtle);
+        }
+        button {
+            padding: 12px 18px;
+            border-radius: 12px;
+            border: none;
+            background: var(--brand);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.2s ease;
+        }
+        button[disabled] {
+            background: #a0aed9;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        button:not([disabled]):hover {
+            background: var(--brand-dark);
+            box-shadow: 0 12px 28px rgba(38, 105, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        .error {
+            margin-top: 12px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(211, 47, 47, 0.08);
+            color: var(--danger);
+        }
+        .result, .camera-result {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .preview, .camera-preview {
+            flex: 1 1 260px;
+            max-width: 380px;
+        }
+        .preview img, .camera-preview img {
+            width: 100%;
+            border-radius: 16px;
+            box-shadow: 0 18px 35px rgba(22, 39, 75, 0.18);
+            object-fit: cover;
+        }
+        .camera-box {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            background: var(--surface-subtle);
+        }
+        video {
+            display: block;
+            width: 100%;
+            border-radius: 16px;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        .controls button {
+            flex: 1 1 180px;
+        }
+        .score-list {
+            flex: 1 1 240px;
+            min-width: 220px;
+        }
+        .score-row {
+            display: grid;
+            grid-template-columns: 96px 1fr 60px;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        .score-label {
+            text-transform: capitalize;
+            font-weight: 600;
+        }
+        .score-meter {
+            position: relative;
+            height: 10px;
+            background: var(--surface-subtle);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .score-fill {
+            position: absolute;
+            inset: 0;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(38, 105, 255, 0.8), rgba(38, 105, 255, 1));
+            transform-origin: left;
+            width: var(--score, 0%);
+        }
+        .score-value {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            color: var(--muted);
+        }
+        .hidden {
+            display: none !important;
+        }
+        .loading {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--brand-dark);
+            font-weight: 600;
+        }
+        .loading::before {
+            content: "";
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid rgba(38, 105, 255, 0.2);
+            border-top-color: var(--brand);
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        footer {
+            text-align: center;
+            padding: 24px 16px 48px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Nhận Diện Cảm Xúc</h1>
+    <p>Tải ảnh chân dung hoặc bật camera trực tiếp để hệ thống DeepFace phân tích cảm xúc nổi bật cùng tỷ lệ chi tiết.</p>
+</header>
+<main>
+    <div class="grid">
+        <section class="card" aria-labelledby="upload-title">
+            <h2 id="upload-title">Tải ảnh lên</h2>
+            <p>Chọn một ảnh có khuôn mặt rõ. Hệ thống sẽ xử lý trong vài giây và hiển thị kết quả ngay.</p>
+            <form method="post" enctype="multipart/form-data">
+                <input type="file" name="image" accept="image/*" required>
+                <button type="submit">Phân tích ảnh</button>
+            </form>
+            {% if error %}
+                <div class="error">{{ error }}</div>
+            {% endif %}
+            {% if dominant %}
+                <div class="result" role="status" aria-live="polite">
+                    <div class="preview">
+                        <img src="data:image/jpeg;base64,{{ image_data }}" alt="Ảnh khuôn mặt vừa tải lên">
+                    </div>
+                    <div class="score-list">
+                        <h3>Cảm xúc nổi bật: {{ dominant }}</h3>
+                        {% for label, score in scores %}
+                            <div class="score-row">
+                                <span class="score-label">{{ label }}</span>
+                                <div class="score-meter">
+                                    <div class="score-fill" style="--score: {{ '%.2f'|format(score) }}%;"></div>
+                                </div>
+                                <span class="score-value">{{ '%.2f'|format(score) }}%</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        </section>
+        <section class="card" aria-labelledby="camera-title">
+            <h2 id="camera-title">Trực tiếp qua camera</h2>
+            <p>Bật camera, căn chỉnh khuôn mặt rồi chụp để phân tích. Bạn có thể bật/tắt camera bất kỳ lúc nào.</p>
+            <div class="camera-box">
+                <video id="camera" autoplay muted playsinline></video>
+                <canvas id="snapshot" class="hidden"></canvas>
+            </div>
+            <div class="controls">
+                <button type="button" id="toggle-camera">Bật camera</button>
+                <button type="button" id="capture-photo" disabled>Chụp &amp; phân tích</button>
+            </div>
+            <div id="camera-loading" class="loading hidden">Đang xử lý...</div>
+            <div id="camera-error" class="error hidden"></div>
+            <div id="camera-result" class="camera-result hidden" role="status" aria-live="polite">
+                <div class="camera-preview">
+                    <img id="camera-image" alt="Ảnh chụp từ camera">
+                </div>
+                <div class="score-list">
+                    <h3 id="camera-dominant"></h3>
+                    <div id="camera-scores"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+<footer>
+    © {{ current_year }} Nhóm 17 · Thị Giác Máy Tĩnh - LT03
+</footer>
+<script>
+    const video = document.getElementById('camera');
+    const canvas = document.getElementById('snapshot');
+    const toggleBtn = document.getElementById('toggle-camera');
+    const captureBtn = document.getElementById('capture-photo');
+    const loadingBox = document.getElementById('camera-loading');
+    const errorBox = document.getElementById('camera-error');
+    const resultBox = document.getElementById('camera-result');
+    const resultImage = document.getElementById('camera-image');
+    const dominantLabel = document.getElementById('camera-dominant');
+    const scoresContainer = document.getElementById('camera-scores');
+
+    let stream = null;
+    let isCameraOn = false;
+
+    const showError = (message) => {
+        errorBox.textContent = message;
+        errorBox.classList.remove('hidden');
+    };
+
+    const clearError = () => {
+        errorBox.textContent = '';
+        errorBox.classList.add('hidden');
+    };
+
+    const setLoading = (state) => {
+        loadingBox.classList.toggle('hidden', !state);
+    };
+
+    const updateToggleUi = () => {
+        toggleBtn.textContent = isCameraOn ? 'Tắt camera' : 'Bật camera';
+        toggleBtn.setAttribute('aria-pressed', String(isCameraOn));
+        captureBtn.disabled = !isCameraOn;
+    };
+
+    const stopCamera = () => {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+        video.srcObject = null;
+        stream = null;
+        isCameraOn = false;
+        setLoading(false);
+        resultBox.classList.add('hidden');
+        updateToggleUi();
+    };
+
+    const renderScores = (container, scores) => {
+        container.innerHTML = '';
+        scores.forEach(([label, score]) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'score-row';
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'score-label';
+            labelEl.textContent = label;
+
+            const meter = document.createElement('div');
+            meter.className = 'score-meter';
+
+            const fill = document.createElement('div');
+            fill.className = 'score-fill';
+            fill.style.setProperty('--score', Math.min(score, 100).toFixed(2) + '%');
+
+            const value = document.createElement('span');
+            value.className = 'score-value';
+            value.textContent = score.toFixed(2) + '%';
+
+            meter.appendChild(fill);
+            wrapper.appendChild(labelEl);
+            wrapper.appendChild(meter);
+            wrapper.appendChild(value);
+            container.appendChild(wrapper);
+        });
+    };
+
+    toggleBtn.addEventListener('click', async () => {
+        clearError();
+        if (isCameraOn) {
+            stopCamera();
+            return;
+        }
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+            video.srcObject = stream;
+            isCameraOn = true;
+            updateToggleUi();
+        } catch (err) {
+            showError('Không thể truy cập camera: ' + err.message);
+        }
+    });
+
+    captureBtn.addEventListener('click', async () => {
+        if (!isCameraOn || !stream) {
+            showError('Vui lòng bật camera trước khi chụp.');
+            return;
+        }
+        clearError();
+        resultBox.classList.add('hidden');
+        setLoading(true);
+        captureBtn.disabled = true;
+
+        const trackSettings = stream.getVideoTracks()[0].getSettings();
+        const width = trackSettings.width || 640;
+        const height = trackSettings.height || 480;
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.drawImage(video, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg');
+
+        try {
+            const response = await fetch('/api/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl })
+            });
+
+            const text = await response.text();
+            let payload;
+            try {
+                payload = JSON.parse(text);
+            } catch (jsonError) {
+                throw new Error('Máy chủ trả về dữ liệu không đúng định dạng JSON.');
+            }
+
+            if (!response.ok) {
+                throw new Error(payload.error || 'Phân tích thất bại.');
+            }
+
+            resultImage.src = payload.image;
+            dominantLabel.textContent = 'Cảm xúc nổi bật: ' + payload.dominant;
+            renderScores(scoresContainer, payload.scores);
+            resultBox.classList.remove('hidden');
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            setLoading(false);
+            captureBtn.disabled = false;
+        }
+    });
+
+    window.addEventListener('beforeunload', stopCamera);
+</script>
+</body>
+</html>
